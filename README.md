@@ -1,86 +1,70 @@
-# Syscam - Sistema de Gerenciamento e Monitoramento de Câmeras
+# Syscam - API de Videomonitoramento
 
-Este repositório contém o ecossistema de backend e a arquitetura de infraestrutura do **Syscam**, uma solução robusta, escalável e de alto desempenho para indexação, segurança e streaming de gravações de segurança (CFTV). O sistema gerencia arquivos de vídeo (`.mp4`) organizados por diretórios correspondentes aos IPs dos dispositivos, executa uma varredura inteligente assíncrona para extração de metadados temporais/canais e serve as mídias de forma blindada para uma aplicação frontend em React.
+Projeto final da disciplina de Backend, desenvolvido como uma API REST para gestão de dispositivos de segurança e monitoramento. O sistema foi estruturado para atender aos requisitos de CRUD, tratamento de exceções e persistência de dados.
+Esse projeto foi feito para conjunto com a diciplina de desenvolvimento em web, por isso irei criar um outro repositório com apenas minha parte do backend, mas deixarei o link do git completo aqui.
+https://github.com/NaiiiLr/SysCam.git
 
----
 
-## 🛠️ Tecnologias e Dependências do Sistema
+## Tecnologias Utilizadas
 
-### Backend (API)
-* **Linguagem:** Java 26 (Gerenciado via SDKMAN)
-* **Framework:** Spring Boot v4.0.6
-* **Segurança:** Spring Security (Autenticação Stateless baseada em JWT)
-* **Arquitetura de Dados:** Camada de DTO estruturada em Java Records com Mappers Manuais.
-* **Persistência & ORM:** Hibernate ORM 7.2.12.Final / Spring Data JPA
-* **Driver de Banco:** PostgreSQL Driver v42.7.10
-* **Pool de Conexão:** HikariCP 7.0.2
+- Java 17+
+- Spring Boot 3 (Spring Web, Spring Data JPA, Spring Security)
+- Banco de Dados: PostgreSQL
+- Segurança: Autenticação via JWT (JSON Web Tokens)
+- Gerenciador de Dependências: Maven
 
-### Infraestrutura de Servidor (On-Premises / Edge)
-* **Sistema Operacional:** Ubuntu Server 24.04.4 LTS (Kernel 6.8.0)
-* **Orquestrador de Serviços:** Systemd (Serviço nativo autônomo daemon)
-* **Automação de Tarefas:** Cron (Política de retenção de dados)
-* **Roteamento de Borda:** Gateway Intelbras corporativo (Regras estritas de NAT)
+## Critérios de Avaliação Atendidos
 
----
+O projeto contempla os requisitos técnicos solicitados:
+- API REST com utilização correta de verbos HTTP (GET, POST, PUT, DELETE).
+- Estrutura de camadas (Controller, Service, Repository, Model, DTO, Exception).
+- Tratamento de exceções com ControllerAdvice retornando status HTTP adequados (400, 404, 500).
+- Recursos de paginação, ordenação e filtros para listagens.
+- Aplicação de conceitos de POO (Herança, Polimorfismo, Encapsulamento).
 
-## 📐 Arquitetura de Fluxo de Dados
+## Configuração do Ambiente
 
-1. **Sincronização:** O DVR envia os vídeos via FTP para `/var/syscam/videos/cameras/`.
-2. **Varredura (Robô Java):** O `FileScannerService` roda a cada 30 segundos. Ele usa **Regex** no nome dos arquivos (ex: `ch4_principal_...`) para extrair o canal exato (ex: `Câmera 4`) e a data/hora real (`recordingTime`), populando o banco.
-3. **Autenticação Stateless:** Backend valida a hash **BCrypt** no banco e emite um Token JWT.
-4. **Streaming Seguro:** O frontend consome os dados agrupados por Canal. O filtro do Spring Security valida o token via Query Parameter (`?token=`), garantindo o streaming fluido da tag `<video>`.
+1. Certifique-se de ter o PostgreSQL rodando.
+2. Configure o arquivo `src/main/resources/application.properties` com suas credenciais:
 
----
+```properties
+spring.datasource.url=jdbc:postgresql://localhost:5432/syscam?currentSchema=public
+spring.datasource.username=seu_usuario
+spring.datasource.password=sua_senha
+spring.jpa.hibernate.ddl-auto=update
+syscam.jwt.secret=U3lzY2FtU3VwZXJTZWNyZXRLZXkyMDI2UHJvZHVjYW8=
 
-## 🔌 Referência da API para Frontend
+```
 
-**URL Base:** `http://138.117.192.68:19680/api`
+3. Para executar o projeto, utilize o comando:
+./mvnw spring-boot:run
 
-| Método | Endpoint | Autenticação | Descrição |
-| :--- | :--- | :--- | :--- |
-| **POST** | `/auth/login` | Pública | Emite o crachá de acesso (Token JWT). |
-| **GET** | `/cameras` | Protegida (Header) | Lista todos os DVRs indexados no banco. |
-| **GET** | `/videos/camera/{id}` | Protegida (Header) | Retorna as mídias da câmera com `channel` e `recordingTime`. |
-| **GET** | `/videos/stream/{id}` | Protegida (URL) | Transmite os chunks binários direto do disco. |
+## Endpoints Principais
 
-> 💡 **Nota de Integração:** O frontend não precisa fazer splits de strings. O agrupamento de abas horizontais e a ordenação cronológica devem ser orientados exclusivamente pelas chaves `channel` e `recordingTime` fornecidas no JSON.
+Link para o postman
+https://renanzaninity-5404711.postman.co/workspace/Default-workspace~7f74987d-2d5c-44e1-94de-2cc434a723d6/environment/54544507-e39143a5-0f98-4c3c-8d20-f2de8c196a75?action=share&creator=54544507
 
----
+### Autenticação
 
-## 🖥️ Configuração Linux (syscam.service)
+* POST /api/auth/login: Realiza o login e retorna o token JWT.
+* Você vai precisar do token JWT para realizar os próximos passos! Salve ele e não esqueça de colocar ele no Authorization com o type Bearer Token!
+### Gestão de Usuários
 
-Criado em `/etc/systemd/system/syscam.service`:
+* POST /api/users: Cria um novo usuário.
+* GET /api/users: Lista todos os usuários.
+* GET /api/users/{id}: Busca usuário por ID.
+* PUT /api/users/{id}: Atualiza dados do usuário.
+* DELETE /api/users/{id}: Remove o usuário (Soft Delete).
 
-[Unit]
-Description=Syscam API Backend (Spring Boot)
-After=postgresql.service network.target
+### Câmeras
 
-[Service]
-User=suporte
-WorkingDirectory=/opt/syscam/backend
-ExecStart=/home/suporte/.sdkman/candidates/java/current/bin/java -jar /opt/syscam/backend/syscam-api.jar
-SuccessExitStatus=143
-Restart=always
-RestartSec=10
+* GET /api/cameras: Lista câmeras com suporte a paginação e ordenação (Ex: /api/cameras?page=0&size=5&sort=name,asc).
 
-[Install]
-WantedBy=multi-user.target
+### Vídeos
 
-## Política de Retenção (Cron Job)
-Mantém apenas os últimos 3 dias de vídeos armazenados. No root (`crontab -e`):
-0 * * * * find /var/syscam/videos/cameras -type f \( -name "*.mp4" -o -name "*.dav" \) -mtime +3 -delete
+* GET /api/videos/camera/{cameraId}: Lista gravações de uma câmera específica.
+* GET /api/videos/stream/{id}: Realiza o streaming do arquivo de vídeo.
 
----
+## Autores
 
-## 🚀 Guia de Deploy Manual
-
-1. Compilar pacote local:
-./mvnw clean package -DskipTests
-
-2. Transferir via SCP (Porta 19698):
-scp -P 19698 .\target\demo-0.0.1-SNAPSHOT.jar suporte@192.168.1.131:~/syscam-api.jar
-
-3. Aplicar no Servidor:
-sudo mv ~/syscam-api.jar /opt/syscam/backend/
-sudo systemctl restart syscam
-FIM_DO_ARQUIVO
+Renan Matias Zanini
